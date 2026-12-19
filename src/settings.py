@@ -5,6 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain_openai import OpenAIEmbeddings
 from langchain_postgres import PGVector
+from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -28,6 +29,7 @@ def open_store(embeddings=None, collection=None):
         collection_name=collection or collection_name(),
         connection=url,
         use_jsonb=True,
+        engine_args={"poolclass": NullPool},
     )
 
 
