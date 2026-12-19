@@ -1,155 +1,56 @@
-# Ingestão e Busca Semântica com LangChain e Postgres
+# Busca semântica sobre um PDF de empresas
 
-## Objetivo
+Entrega do desafio 04.02 do MBA em Engenharia de IA. O chat consulta o PDF oficial, que lista empresas, faturamento e ano de fundação. Experimente perguntar “Em que ano foi fundada a Alfa Agronegócio Indústria?”. O valor de referência na página 1 é **1931**. Para “Quantos clientes temos em 2024?”, a resposta esperada é **Não tenho informações necessárias para responder sua pergunta.**
 
-Você deve entregar um software capaz de:
+## Executar com Docker Desktop
 
-- Ingestão: Ler um arquivo PDF e salvar suas informações em um banco de dados PostgreSQL com extensão pgVector.
-- Busca: Permitir que o usuário faça perguntas via linha de comando (CLI) e receba respostas baseadas apenas no conteúdo do PDF.
+Requisitos: Docker com Compose v2 e uma chave da OpenAI com acesso aos modelos configurados. Na raiz do projeto, copie `.env.example` para `.env` (PowerShell: `Copy-Item .env.example .env`; Linux/macOS: `cp .env.example .env`). Preencha `OPENAI_API_KEY` nesse arquivo. A ingestão envia o texto do PDF ao provedor e a consulta envia a pergunta e os trechos recuperados.
 
-## Exemplo no CLI
-
-Faça sua pergunta:
-
-```
-PERGUNTA: Qual o faturamento da Empresa SuperTechIABrazil?
-RESPOSTA: O faturamento foi de 10 milhões de reais.
-
----
-
-Perguntas fora do contexto:
-
-PERGUNTA: Quantos clientes temos em 2024?
-RESPOSTA: Não tenho informações necessárias para responder sua pergunta.
+```sh
+docker compose up -d --build --wait
+docker compose exec cli python src/ingest.py
+docker compose exec cli python src/chat.py
 ```
 
-## Tecnologias obrigatórias
+Digite `/sair` para fechar o chat. O grupo **mba-04-02-ingestao-busca** reúne o serviço `cli`, onde os scripts ficam disponíveis, e `postgres`, com pgvector e volume persistente. O banco é acessível na máquina por `127.0.0.1:55432`. Em caso de conflito, ajuste `POSTGRES_PORT` no `.env`. Após editar o arquivo, execute `docker compose up -d --wait` para aplicar a configuração. Para conferir o estado use `docker compose ps`. Para pausar ou retomar use `docker compose stop` e `docker compose start`.
 
-- Linguagem: Python
-- Framework: LangChain
-- Banco de dados: PostgreSQL + pgVector
-- Execução do banco de dados: Docker & Docker Compose (docker-compose fornecido no repositório de exemplo)
+## Executar com Python no host
 
-## Pacotes recomendados
+Com Python 3.12, o mesmo `.env` e Docker disponíveis, inicie apenas o banco e crie o ambiente virtual:
 
-- Split: `from langchain_text_splitters import RecursiveCharacterTextSplitter`
-- Embeddings (OpenAI): `from langchain_openai import OpenAIEmbeddings`
-- Embeddings (Gemini): `from langchain_google_genai import GoogleGenerativeAIEmbeddings`
-- PDF: `from langchain_community.document_loaders import PyPDFLoader`
-- Ingestão: `from langchain_postgres import PGVector`
-- Busca: `similarity_search_with_score(query, k=10)`
-
-## OpenAI
-
-- Crie uma API Key da OpenAI.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial da OpenAI para ver os modelos disponíveis.
-
-## Gemini
-
-- Crie uma API Key da Google.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial do Google para ver os modelos disponíveis.
-
-Os limites de requisições gratuitas dos modelos podem mudar com frequência. Para informações atualizadas, consulte a documentação oficial do Google.
-
-## Escolha dos modelos
-
-Este desafio não fixa modelos. Nomes e versões mudam com frequência e alguns são descontinuados, então faz parte do desafio consultar a documentação oficial do provedor que você escolher, ver quais modelos estão disponíveis no momento e selecionar os que atendem ao objetivo. Para o volume deste desafio, os modelos mais leves e baratos de cada provedor são suficientes.
-
-Atenção: modelos de embedding diferentes geram vetores com dimensões diferentes. A tabela de vetores é criada na primeira ingestão, já com a dimensão do modelo que você escolheu. Se você trocar de modelo de embeddings depois disso, a ingestão passa a falhar por incompatibilidade de dimensão. Nesse caso é responsabilidade sua apagar a collection existente (ou o volume do banco) e refazer a ingestão do zero com o novo modelo.
-
-## Requisitos
-
-### 1. Ingestão do PDF
-
-- O PDF deve ser dividido em chunks de 1000 caracteres com overlap de 150.
-- Cada chunk deve ser convertido em embedding.
-- Os vetores devem ser armazenados no banco de dados PostgreSQL com pgVector.
-
-### 2. Consulta via CLI
-
-Criar um script Python para simular um chat no terminal.
-
-Passos ao receber uma pergunta:
-
-- Vetorizar a pergunta.
-- Buscar os 10 resultados mais relevantes (k=10) no banco vetorial.
-- Montar o prompt e chamar a LLM.
-- Retornar a resposta ao usuário.
-
-Prompt a ser utilizado:
-
-```
-CONTEXTO:
-{resultados concatenados do banco de dados}
-
-REGRAS:
-- Responda somente com base no CONTEXTO.
-- Se a informação não estiver explicitamente no CONTEXTO, responda:
-  "Não tenho informações necessárias para responder sua pergunta."
-- Nunca invente ou use conhecimento externo.
-- Nunca produza opiniões ou interpretações além do que está escrito.
-
-EXEMPLOS DE PERGUNTAS FORA DO CONTEXTO:
-Pergunta: "Qual é a capital da França?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Quantos clientes temos em 2024?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Você acha isso bom ou ruim?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-PERGUNTA DO USUÁRIO:
-{pergunta do usuário}
-
-RESPONDA A "PERGUNTA DO USUÁRIO"
+```sh
+docker compose up -d --wait postgres
+python -m venv venv
 ```
 
-## Estrutura obrigatória do projeto
+Ative com `.\venv\Scripts\Activate.ps1` no PowerShell ou `source venv/bin/activate` em Linux/macOS. Em seguida:
 
-Faça um fork do repositório para utilizar a estrutura abaixo: https://github.com/devfullcycle/mba-ia-desafio-ingestao-busca
-
-```
-├── docker-compose.yml
-├── requirements.txt      # Dependências
-├── .env.example          # Template das variáveis de ambiente
-├── src/
-│   ├── ingest.py         # Script de ingestão do PDF
-│   ├── search.py         # Script de busca
-│   ├── chat.py           # CLI para interação com usuário
-├── document.pdf          # PDF para ingestão
-└── README.md             # Instruções de execução
-```
-
-## VirtualEnv para Python
-
-Crie e ative um ambiente virtual antes de instalar dependências:
-
-```
-python3 -m venv venv
-source venv/bin/activate
-```
-
-## Ordem de execução
-
-1. Subir o banco de dados:
-
-```
-docker compose up -d
-```
-
-2. Executar ingestão do PDF:
-
-```
+```sh
+python -m pip install -r requirements.txt
 python src/ingest.py
-```
-
-3. Rodar o chat:
-
-```
 python src/chat.py
 ```
 
-## Entregável
+## Como a busca funciona
 
-Repositório público no GitHub contendo todo o código-fonte e README com instruções claras de execução do projeto.
+1. `src/ingest.py` lê cada página com PyPDFLoader e divide o texto com RecursiveCharacterTextSplitter de 1.000 caracteres e sobreposição configurada de 150. Cada trecho conserva a página e o nome do arquivo.
+2. O LangChain solicita embeddings e grava os vetores no PostgreSQL. O nome da coleção inclui o modelo e o hash do PDF. Reingerir o mesmo documento usa os mesmos IDs; trocar o PDF ou o modelo seleciona outra coleção. Execute a ingestão novamente após essa troca.
+3. `src/search.py` recupera os dez vizinhos com `similarity_search_with_score` e concatena os textos no prompt do enunciado. A CLI imprime a resposta do modelo. Uma coleção vazia retorna a frase de recusa. Antes de usar o chat, confira a mensagem de ingestão concluída.
+
+Os modelos padrão são `text-embedding-3-small` para vetores e `gpt-6.1-terra` para respostas. É possível configurar ambos no `.env`. [Modelo de embeddings](https://developers.openai.com/api/docs/models/text-embedding-3-small) · [Modelo de chat](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
+
+## Reproduzir a avaliação
+
+A suíte de integração usa o PDF e o PostgreSQL do desafio. Cria uma coleção temporária por teste e usa substitutos locais para os modelos, sem chamadas pagas.
+
+```sh
+docker compose exec -T cli python -m unittest discover -s tests -v
+```
+
+Após a ingestão com a OpenAI, o comando abaixo abre a CLI em um subprocesso e verifica quatro respostas, incluindo os três exemplos de recusa do enunciado. As consultas consomem a cota da chave configurada. O processo retorna código diferente de zero se algum caso falhar.
+
+```sh
+docker compose exec -T cli python tests/aceite_cli.py
+```
+
+[Resultados observados](evidencias/validacao.md) · [Base do desafio](https://github.com/devfullcycle/mba-ia-desafio-ingestao-busca)
