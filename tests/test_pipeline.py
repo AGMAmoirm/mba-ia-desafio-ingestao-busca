@@ -2,7 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -10,7 +10,22 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ingest import ingest_pdf, read_chunks
 from search import REFUSAL, answer
-from settings import open_store
+from settings import EmbeddingsBusca, GoogleGenerativeAIEmbeddings, open_store
+
+
+class GeminiTest(unittest.TestCase):
+    def test_lotes_e_tipos_de_recuperacao(self):
+        modelo = EmbeddingsBusca.model_construct(model="models/gemini-embedding-001")
+        textos = [str(i) for i in range(25)]
+        with patch.object(GoogleGenerativeAIEmbeddings, "embed_documents") as enviar:
+            enviar.side_effect = lambda lote, **kwargs: [[int(x)] for x in lote]
+            self.assertEqual(modelo.embed_documents(textos), [[i] for i in range(25)])
+            self.assertEqual([len(c.args[0]) for c in enviar.call_args_list], [12, 12, 1])
+            for chamada in enviar.call_args_list:
+                self.assertEqual(chamada.kwargs["task_type"], "RETRIEVAL_DOCUMENT")
+        with patch.object(GoogleGenerativeAIEmbeddings, "embed_query") as perguntar:
+            modelo.embed_query("ano")
+            perguntar.assert_called_once_with("ano", task_type="RETRIEVAL_QUERY")
 
 
 class PipelineTest(unittest.TestCase):
@@ -43,4 +58,3 @@ class PipelineTest(unittest.TestCase):
         self.assertIn(REFUSAL, prompt)
         print(f"PDF: {len(chunks)} trechos; maior: {max(len(c.page_content) for c in chunks)} caracteres; "
               f"linhas após duas ingestões: {len(hits)}; contexto: 10 trechos.")
-

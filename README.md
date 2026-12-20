@@ -4,7 +4,7 @@ Entrega do desafio 04.02 do MBA em Engenharia de IA. O chat consulta o PDF ofici
 
 ## Executar com Docker Desktop
 
-Requisitos: Docker com Compose v2 e uma chave da OpenAI com acesso aos modelos configurados. Na raiz do projeto, copie `.env.example` para `.env` (PowerShell: `Copy-Item .env.example .env`; Linux/macOS: `cp .env.example .env`). Preencha `OPENAI_API_KEY` nesse arquivo. A ingestão envia o texto do PDF ao provedor e a consulta envia a pergunta e os trechos recuperados.
+Use Docker com Compose v2 e uma chave do Google AI Studio com acesso aos modelos configurados. Na raiz do projeto, copie `.env.example` para `.env` (PowerShell: `Copy-Item .env.example .env`; Linux/macOS: `cp .env.example .env`). Preencha `GOOGLE_API_KEY` nesse arquivo. A ingestão envia o texto do PDF ao provedor e a consulta envia a pergunta e os trechos recuperados.
 
 ```sh
 docker compose up -d --build --wait
@@ -37,7 +37,7 @@ python src/chat.py
 2. O LangChain solicita embeddings e grava os vetores no PostgreSQL. O nome da coleção inclui o modelo e o hash do PDF. Reingerir o mesmo documento usa os mesmos IDs; trocar o PDF ou o modelo seleciona outra coleção. Execute a ingestão novamente após essa troca.
 3. `src/search.py` recupera os dez vizinhos com `similarity_search_with_score` e concatena os textos no prompt do enunciado. A CLI imprime a resposta do modelo. Uma coleção vazia retorna a frase de recusa. Antes de usar o chat, confira a mensagem de ingestão concluída.
 
-Os modelos padrão são `text-embedding-3-small` para vetores e `gpt-6.1-terra` para respostas. É possível configurar ambos no `.env`. [Modelo de embeddings](https://developers.openai.com/api/docs/models/text-embedding-3-small) · [Modelo de chat](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
+O projeto usa [Gemini Embedding 001](https://ai.google.dev/gemini-api/docs/embeddings) para os vetores e [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models) para as respostas. Em `src/settings.py`, cada lote tem até 12 trechos com a tarefa `RETRIEVAL_DOCUMENT`. As perguntas usam `RETRIEVAL_QUERY`. Se o Google retornar `ResourceExhausted`, a rotina repete apenas a operação afetada após 61 segundos, até três tentativas no total. Para trocar de modelo, verifique a compatibilidade com os tipos de tarefa e o cliente LangChain fixado no projeto.
 
 ## Reproduzir a avaliação
 
@@ -47,7 +47,7 @@ A suíte de integração usa o PDF e o PostgreSQL do desafio. Cria uma coleção
 docker compose exec -T cli python -m unittest discover -s tests -v
 ```
 
-Após a ingestão com a OpenAI, o comando abaixo abre a CLI em um subprocesso e verifica quatro respostas, incluindo os três exemplos de recusa do enunciado. As consultas consomem a cota da chave configurada. O processo retorna código diferente de zero se algum caso falhar.
+Após a ingestão com o Gemini, o comando abaixo abre a CLI em um subprocesso e verifica quatro respostas, incluindo os três exemplos de recusa do enunciado. As consultas consomem a cota da chave configurada. O processo retorna código diferente de zero se algum caso falhar.
 
 ```sh
 docker compose exec -T cli python tests/aceite_cli.py

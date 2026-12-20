@@ -1,6 +1,6 @@
 import os
 
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 from search import answer
 from settings import open_store
@@ -8,7 +8,7 @@ from settings import open_store
 
 def main():
     store = open_store()
-    model = ChatOpenAI(model=os.getenv("OPENAI_CHAT_MODEL", "gpt-6.1-terra"))
+    model = ChatGoogleGenerativeAI(model=os.getenv("GEMINI_CHAT_MODEL", "gemini-3.1-flash-lite"), temperature=0)
     print("Faça sua pergunta sobre document.pdf. Digite /sair para encerrar.")
     while True:
         try:

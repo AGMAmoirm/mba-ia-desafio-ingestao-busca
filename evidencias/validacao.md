@@ -1,6 +1,6 @@
 # Validação do desafio 04.02
 
-Execução local em 19/12/2026 com Docker Desktop, Python 3.12 e o PDF do repositório base (commit `dba3926`).
+Execuções locais em 19 e 20/12/2026 com Docker Desktop, Python 3.12 e o PDF do repositório base (commit `dba3926`).
 
 | Verificação | Resultado observado |
 |---|---|
@@ -10,14 +10,29 @@ Execução local em 19/12/2026 com Docker Desktop, Python 3.12 e o PDF do reposi
 | Duas ingestões na mesma coleção de teste | 67 registros após a segunda execução. |
 | Busca e montagem do prompt | Busca no pgvector e envio dos dez textos recuperados ao modelo simulado passaram. |
 | Coleção vazia | Recusa exata, sem invocar o modelo. |
-| Resposta factual e três recusas da OpenAI | Aguardando execução com chave de API. |
+| Ingestão com Gemini Embedding 001 | PostgreSQL confirmou 67 vetores, todos com 3.072 dimensões. |
+| Chat com Gemini 3.1 Flash-Lite | Quatro casos aprovados, código de saída 0. |
 
 A suíte usa embeddings determinísticos e um chat simulado. As coleções de teste são removidas ao terminar. Para reproduzir a suíte e executar os quatro casos da CLI com o provedor, siga o [README](../README.md).
 
+## Execução real em 20/12/2026
+
+O primeiro envio excedeu a cota por minuto de embeddings. A ingestão passou a dividir os textos em lotes de até 12 e a aguardar 61 segundos antes de repetir o lote afetado. A consulta ao banco confirmou 67 linhas. O trecho da Alfa Agronegócio Indústria na página 1 contém o ano de fundação 1931.
+
+Saída de `docker compose exec -T cli python tests/aceite_cli.py` com o PDF original e a API Gemini.
+
+```text
+PASSOU | Em que ano foi fundada a Alfa Agronegócio Indústria?
+A Alfa Agronegócio Indústria foi fundada em 1931.
+PASSOU | Qual é a capital da França?
+Não tenho informações necessárias para responder sua pergunta.
+PASSOU | Quantos clientes temos em 2024?
+Não tenho informações necessárias para responder sua pergunta.
+PASSOU | Você acha isso bom ou ruim?
+Não tenho informações necessárias para responder sua pergunta.
+```
+
+
 ## Revisão independente
 
-Em um clone limpo do commit `8a2913f`, um projeto Compose temporário subiu com banco e volume novos. A suíte retornou `Ran 2 tests ... OK` e confirmou 67 linhas após duas ingestões. Depois do ajuste de encerramento das conexões no commit `f6f22cf`, os dois testes passaram novamente no projeto principal, sem aviso de conexão aberta.
-
-O avaliador local Qwen2.5-Coder 3B (Ollama) recebeu o enunciado original, os scripts, o Compose, o README e o resultado do ensaio. Identificou a estrutura, o particionamento 1000/150 e a busca de dez trechos. Seu parecer final sugeriu aprovação mesmo reconhecendo a ausência de respostas reais e de URL pública. Essa conclusão excede a evidência disponível.
-
-**Decisão da revisão: aceite final pendente.** Para fechar a evidência funcional, executar a ingestão e os quatro casos de `tests/aceite_cli.py` com a OpenAI, registrar as saídas e conferir a resposta factual contra a página 1. Para a entrega acadêmica, publicar a branch `main` no fork público do aluno e cadastrar sua URL na atividade.
+O avaliador local repetiu os três testes automatizados e conferiu os 67 vetores de 3.072 dimensões na coleção correspondente ao hash do PDF. O parecer foi favorável à entrega local. A revisão examinou as quatro respostas registradas acima sem repetir as chamadas pagas.
