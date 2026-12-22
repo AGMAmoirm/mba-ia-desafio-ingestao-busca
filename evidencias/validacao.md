@@ -32,7 +32,26 @@ PASSOU | Você acha isso bom ou ruim?
 Não tenho informações necessárias para responder sua pergunta.
 ```
 
+Essa saída foi obtida com a versão que ainda enviava uma mensagem de sistema adicional ao modelo (removida em 21/12/2026).
 
-## Revisão independente
+## Execução em 21/12/2026, após as correções
 
-O avaliador local repetiu os três testes automatizados e conferiu os 67 vetores de 3.072 dimensões na coleção correspondente ao hash do PDF. O parecer foi favorável à entrega local. A revisão examinou as quatro respostas registradas acima sem repetir as chamadas pagas.
+Mudanças: só o prompt do enunciado vai ao modelo; a CLI não cai com erro do provedor; o chat avisa quando a coleção está vazia; a reingestão remove trechos obsoletos; o serviço `cli` passou para o perfil `cli` do Compose.
+
+Saída de `docker compose exec -T cli python -m unittest discover -s tests -v` (embeddings determinísticos e modelo simulado, sem chamadas pagas):
+
+```text
+test_lotes_e_tipos_de_recuperacao (test_pipeline.GeminiTest.test_lotes_e_tipos_de_recuperacao) ... ok
+test_erro_do_modelo_nao_derruba_a_cli (test_pipeline.PipelineTest.test_erro_do_modelo_nao_derruba_a_cli) ... ok
+test_indice_vazio_recusa_sem_chamar_modelo (test_pipeline.PipelineTest.test_indice_vazio_recusa_sem_chamar_modelo) ... ok
+test_ingestao_repetida_busca_e_prompt (test_pipeline.PipelineTest.test_ingestao_repetida_busca_e_prompt) ... PDF: 67 trechos; maior: 999 caracteres; linhas após duas ingestões: 67; contexto: 10 trechos.
+ok
+test_reingestao_remove_trechos_obsoletos (test_pipeline.PipelineTest.test_reingestao_remove_trechos_obsoletos) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 6.721s
+
+OK
+```
+
+Com um modelo de embeddings sem coleção ingerida, `python src/chat.py` encerrou com código 1 e a mensagem ``Nenhum trecho ingerido para document.pdf com o modelo configurado. Rode `python src/ingest.py` antes de abrir o chat.`` A coleção do Gemini continuou com 67 trechos. O aceite pago (`tests/aceite_cli.py`) não foi repetido nesta data, para não consumir cota.

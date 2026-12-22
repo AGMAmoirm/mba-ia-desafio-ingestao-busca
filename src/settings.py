@@ -62,6 +62,21 @@ def open_store(embeddings=None, collection=None):
     )
 
 
+def stored_ids(store):
+    """IDs gravados na coleção do store (sem chamar o provedor de embeddings)."""
+    with store._make_sync_session() as session:
+        collection = store.get_collection(session)
+        if collection is None:
+            return set()
+        rows = session.query(store.EmbeddingStore.id).filter(
+            store.EmbeddingStore.collection_id == collection.uuid)
+        return {row[0] for row in rows}
+
+
+def count_chunks(store):
+    return len(stored_ids(store))
+
+
 def require_key():
     if not os.getenv("GOOGLE_API_KEY", "").strip():
         raise SystemExit("Preencha GOOGLE_API_KEY no .env e recrie o serviço cli se usar Docker.")

@@ -9,8 +9,11 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ingest import ingest_pdf, read_chunks
+from langchain_core.documents import Document
+
+from chat import safe_answer
 from search import REFUSAL, answer
-from settings import EmbeddingsBusca, GoogleGenerativeAIEmbeddings, open_store
+from settings import EmbeddingsBusca, GoogleGenerativeAIEmbeddings, count_chunks, open_store
 
 
 class GeminiTest(unittest.TestCase):
@@ -37,6 +40,21 @@ class PipelineTest(unittest.TestCase):
         model = Mock()
         self.assertEqual(answer("Pergunta", self.store, model), REFUSAL)
         model.invoke.assert_not_called()
+        self.assertEqual(count_chunks(self.store), 0)
+
+    def test_erro_do_modelo_nao_derruba_a_cli(self):
+        ingest_pdf(self.store)
+        model = Mock()
+        model.invoke.side_effect = RuntimeError("429 quota")
+        with patch("sys.stderr"):
+            self.assertIsNone(safe_answer("Pergunta", self.store, model))
+
+    def test_reingestao_remove_trechos_obsoletos(self):
+        total = ingest_pdf(self.store)
+        self.store.add_documents([Document(page_content="trecho de uma divisão antiga")], ids=["obsoleto"])
+        self.assertEqual(count_chunks(self.store), total + 1)
+        self.assertEqual(ingest_pdf(self.store), total)
+        self.assertEqual(count_chunks(self.store), total)
 
     def test_ingestao_repetida_busca_e_prompt(self):
         chunks = read_chunks()
@@ -52,7 +70,9 @@ class PipelineTest(unittest.TestCase):
         model = Mock()
         model.invoke.return_value.content = "Resposta de teste"
         self.assertEqual(answer(query, self.store, model), "Resposta de teste")
-        prompt = model.invoke.call_args.args[0][-1][1]
+        messages = model.invoke.call_args.args[0]
+        self.assertEqual(len(messages), 1, "só o prompt do enunciado, sem mensagem de sistema extra")
+        prompt = messages[0][1]
         expected = "\n\n".join(doc.page_content for doc, _ in hits[:10])
         self.assertIn(expected, prompt)
         self.assertIn(REFUSAL, prompt)

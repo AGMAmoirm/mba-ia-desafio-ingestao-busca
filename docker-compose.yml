@@ -18,6 +18,9 @@ services:
       retries: 12
     restart: unless-stopped
   cli:
+    # Opcional: `docker compose up -d` sobe só o banco (fluxo do enunciado).
+    # A CLI em contêiner sobe com `docker compose --profile cli up -d --build --wait`.
+    profiles: ["cli"]
     build: .
     depends_on:
       postgres:

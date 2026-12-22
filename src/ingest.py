@@ -3,7 +3,7 @@ import uuid
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from settings import PDF, open_store
+from settings import PDF, open_store, stored_ids
 
 
 def read_chunks(path=PDF):
@@ -23,6 +23,11 @@ def ingest_pdf(store=None):
     ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, f"{store.collection_name}/{i}"))
            for i in range(len(chunks))]
     store.add_documents(chunks, ids=ids)
+    # Upsert por ID cobre a reingestão; se uma divisão nova gerar menos trechos,
+    # os IDs que sobraram da execução anterior são removidos para não poluir a busca.
+    stale = stored_ids(store) - set(ids)
+    if stale:
+        store.delete(ids=sorted(stale))
     return len(chunks)
 
 
